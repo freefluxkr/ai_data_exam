@@ -30,7 +30,7 @@
   ];
 
   const ALLOWED_EXAM_DATE = '2026-11-09';
-  const OPEN_ACCESS_VERSION = '2026-11-10-open';
+  const OPEN_ACCESS_VERSION = '2026-12-30-open';
 
   const DEFAULT_SETTINGS = {
     examTitle: 'AI 와 데이터 분석 역량 평가 (총 90문항)',
@@ -277,11 +277,18 @@
     const deviceId = getDeviceId();
     const cleanName = String(submissionData.studentName || '').trim();
 
+    const cleanCat = String(submissionData.examCategoryFilter || 'ALL');
     const isDuplicateName = list.some(function (s) {
-      return String(s.studentName || '').trim() === cleanName;
+      return (
+        String(s.studentName || '').trim() === cleanName &&
+        String(s.examCategoryFilter || 'ALL') === cleanCat
+      );
     });
     const isDuplicateDevice = list.some(function (s) {
-      return s.deviceId === deviceId;
+      return (
+        s.deviceId === deviceId &&
+        String(s.examCategoryFilter || 'ALL') === cleanCat
+      );
     });
 
     const record = Object.assign({}, submissionData, {
@@ -301,16 +308,18 @@
       broadcastChannel.postMessage({ type: 'SUBMISSION_ADDED', payload: record });
     }
 
+    let savedToCloud = false;
     const db = initFirebase();
     if (db) {
       try {
         await db.collection('ai_data_exam_submissions').doc(record.id).set(record);
+        savedToCloud = true;
       } catch (err) {
         console.warn('[StorageService] Firestore save skipped (local saved):', err.message);
       }
     }
 
-    return record;
+    return Object.assign({}, record, { savedToCloud: savedToCloud });
   }
 
   async function fetchAllSubmissions() {
